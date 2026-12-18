@@ -95,7 +95,7 @@ var bookVolumes = map[string][]volumeMeta{
 }
 
 func chapterFooter(discussion string) string {
-	return fmt.Sprintf("\n\n___\n- [Leer comentarios](%s%s)\n\n", repoDiscussionsBase, discussion)
+	return fmt.Sprintf("\n\n- [Leer comentarios](%s%s)\n\n", repoDiscussionsBase, discussion)
 }
 
 func formatChapterMarkdown(p post) (string, error) {
@@ -190,8 +190,6 @@ func resolveCoverPath(root, bookID string, v epubVariant, volPos int) string {
 
 func buildVolumeNormalContent(b book, vm volumeMeta, chapters []post, mainTitle, date string) (string, map[string]any, error) {
 	var body strings.Builder
-	fmt.Fprintf(&body, "# Nota de la Edición {epub:type=foreword}\n\n")
-	fmt.Fprintf(&body, "**%s — %s (GapMoe)** (%s). Edición en español corregida e ilustrada.\n\n", mainTitle, vm.title, date)
 	fmt.Fprintf(&body, "# %s {epub:type=titlepage .epub-invis}\n\n", vm.title)
 	for _, p := range chapters {
 		formatted, err := formatChapterMarkdown(p)
@@ -211,9 +209,6 @@ func buildVolumeNormalContent(b book, vm volumeMeta, chapters []post, mainTitle,
 
 func buildDangoVolumeContent(b book, dv dangoVolume, chapterByIdx map[int]post, date string) (string, map[string]any, error) {
 	var body strings.Builder
-	fmt.Fprintf(&body, "# Nota de la Edición {epub:type=foreword}\n\n")
-	fmt.Fprintf(&body, "**%s** (Edición GapMoe, %s).\n\n", dv.Title, date)
-	fmt.Fprintf(&body, "Edición española unificada y adaptada a la terminología del donghua, estructurada en 18 volúmenes para sincronización con MyAnimeList y compatibilidad con **Dango**. Cada parte cuenta con subtítulo navegable directo en el índice.\n\n")
 	fmt.Fprintf(&body, "# %s {epub:type=titlepage .epub-invis}\n\n", dv.ShortTitle)
 
 	for _, mc := range dv.MALChapters {

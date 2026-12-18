@@ -126,23 +126,18 @@
   let commentsOpen = $state<boolean>(false);
   let commentCount = $state<number | null>(null);
   let giscusStatus = $state<"idle" | "loading" | "success" | "error">("idle");
+  let giscusErrorMsg = $state<string>("");
   let giscusTimeoutId: any = null;
 
   function revealComments() {
     commentsOpen = true;
     giscusStatus = "loading";
-    startGiscusTimeout();
+    giscusErrorMsg = "";
   }
 
   function startGiscusTimeout() {
     if (giscusTimeoutId) clearTimeout(giscusTimeoutId);
-    giscusTimeoutId = setTimeout(() => {
-      if (giscusStatus === "loading") {
-        console.warn(`[Giscus] Timeout check for discussion ${githubID}`);
-        // Only set error if still in loading state after 12s without any Giscus message
-        giscusStatus = "error";
-      }
-    }, 12000);
+    giscusTimeoutId = null;
   }
 
   async function fetchCommentCount(id: number) {
@@ -173,10 +168,19 @@
       if (!giscusData) return;
 
       if ("error" in giscusData) {
-        console.warn("[Giscus] Error reported:", giscusData.error);
-        giscusStatus = "error";
-        giscusLoggedIn = false;
-        localStorage.setItem("giscusLoggedIn", "false");
+        const errText = String(giscusData.error || "");
+        console.warn("[Giscus] Error reported:", errText);
+        // "Discussion not found" is normal when a chapter has no comments yet — keep Giscus mounted!
+        if (/discussion not found/i.test(errText)) {
+          giscusStatus = "success";
+          giscusErrorMsg = "";
+        } else if (/rate limit|429/i.test(errText)) {
+          giscusStatus = "error";
+          giscusErrorMsg = errText;
+        } else {
+          giscusStatus = "error";
+          giscusErrorMsg = errText;
+        }
         if (giscusTimeoutId) {
           clearTimeout(giscusTimeoutId);
           giscusTimeoutId = null;
@@ -546,10 +550,16 @@
           </div>
           <div class="space-y-2 max-w-lg mx-auto text-center">
             <h3 class="text-xl md:text-2xl font-bold text-warning tracking-wide">
-              Límite de peticiones de comentarios superado
+              {/rate limit|429/i.test(giscusErrorMsg)
+                ? "Límite de peticiones de comentarios superado"
+                : "No se pudieron cargar los comentarios"}
             </h3>
             <p class="text-sm md:text-base opacity-90 leading-relaxed font-medium">
-              GitHub Giscus alcanzó el límite para usuarios anónimos. Inicia sesión con tu cuenta de GitHub o abre las discusiones del repositorio:
+              {#if /rate limit|429/i.test(giscusErrorMsg)}
+                GitHub Giscus alcanzó el límite para usuarios anónimos. Inicia sesión con tu cuenta de GitHub o abre las discusiones del repositorio:
+              {:else}
+                {giscusErrorMsg || "Error al conectar con GitHub Giscus."}
+              {/if}
             </p>
           </div>
           <div class="mt-2 flex flex-col sm:flex-row flex-wrap gap-3 justify-center items-center w-full max-w-md mx-auto">
@@ -607,7 +617,7 @@
         </div>
       {/if}
 
-      {#if giscusStatus !== "error"}
+      {#if giscusStatus !== "error" || !/rate limit|429/i.test(giscusErrorMsg)}
         <div>
           <Giscus
             id="comments-giscus"
@@ -623,7 +633,7 @@
             inputPosition="top"
             theme={getGiscusTheme(prefs.config.theme)}
             lang="es"
-            loading="lazy"
+            loading="eager"
           />
         </div>
       {/if}

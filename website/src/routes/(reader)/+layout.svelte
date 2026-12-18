@@ -127,6 +127,7 @@
   let commentCount = $state<number | null>(null);
   let giscusStatus = $state<"idle" | "loading" | "success" | "error">("idle");
   let giscusErrorMsg = $state<string>("");
+  const isGiscusRateLimit = $derived(/rate limit|429/i.test(giscusErrorMsg));
   let giscusTimeoutId: any = null;
 
   function revealComments() {
@@ -550,12 +551,12 @@
           </div>
           <div class="space-y-2 max-w-lg mx-auto text-center">
             <h3 class="text-xl md:text-2xl font-bold text-warning tracking-wide">
-              {/rate limit|429/i.test(giscusErrorMsg)
+              {isGiscusRateLimit
                 ? "Límite de peticiones de comentarios superado"
                 : "No se pudieron cargar los comentarios"}
             </h3>
             <p class="text-sm md:text-base opacity-90 leading-relaxed font-medium">
-              {#if /rate limit|429/i.test(giscusErrorMsg)}
+              {#if isGiscusRateLimit}
                 GitHub Giscus alcanzó el límite para usuarios anónimos. Inicia sesión con tu cuenta de GitHub o abre las discusiones del repositorio:
               {:else}
                 {giscusErrorMsg || "Error al conectar con GitHub Giscus."}
@@ -617,7 +618,7 @@
         </div>
       {/if}
 
-      {#if giscusStatus !== "error" || !/rate limit|429/i.test(giscusErrorMsg)}
+      {#if giscusStatus !== "error" || !isGiscusRateLimit}
         <div>
           <Giscus
             id="comments-giscus"

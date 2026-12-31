@@ -87,24 +87,15 @@ func buildWeb(ctx context.Context, root, binary string, workers int) error {
 	if _, err := exec.LookPath(binary); err != nil {
 		return err
 	}
-	template, err := os.ReadFile(filepath.Join(root, "website/src/lib/reader/template.svelte"))
-	if err != nil {
-		return err
-	}
-	for _, marker := range []string{"<!-- [DATA] -->", "// [METADATA]"} {
-		if !bytes.Contains(template, []byte(marker)) {
-			return fmt.Errorf("template missing %s", marker)
-		}
-	}
 	books, err := loadBooks(root, "web")
 	if err != nil {
 		return err
 	}
-	output := filepath.Join(root, "website/src/routes/(reader)/read")
+	output := filepath.Join(root, "website/static/chapters")
 	if err := os.MkdirAll(filepath.Dir(output), 0755); err != nil {
 		return err
 	}
-	stage, err := os.MkdirTemp(filepath.Dir(output), ".read-")
+	stage, err := os.MkdirTemp(filepath.Dir(output), ".chapters-")
 	if err != nil {
 		return err
 	}
@@ -130,7 +121,7 @@ func buildWeb(ctx context.Context, root, binary string, workers int) error {
 			if !safeComponent(slug) {
 				return fmt.Errorf("%s: invalid slug %q", p.Path, slug)
 			}
-			dest := filepath.Join(stage, b.ID, tl, slug, "+page.svelte")
+			dest := filepath.Join(stage, b.ID, tl, slug+".json")
 			if seen[dest] {
 				return fmt.Errorf("%s: duplicate chapter slug %s", p.Path, slug)
 			}
@@ -163,19 +154,17 @@ func buildWeb(ctx context.Context, root, binary string, workers int) error {
 					if err != nil {
 						return fmt.Errorf("%s: %w", job.post.Path, err)
 					}
-					metadata, err := jsonBytes(job.post.Meta, false)
+					payload, err := jsonBytes(map[string]any{
+						"meta": job.post.Meta,
+						"html": webImages(htmlText, root),
+					}, false)
 					if err != nil {
 						return err
 					}
-					// Escape '<' inside the script literal, including a possible </script>.
-					literal := strings.ReplaceAll(string(metadata), "<", `\u003c`)
-					page := strings.ReplaceAll(string(template), "// [METADATA]", "let ch_meta = "+literal)
-					page = strings.ReplaceAll(page, "// [IMG_IMPORT]", "")
-					page = strings.ReplaceAll(page, "<!-- [DATA] -->", webImages(htmlText, root))
 					if err := os.MkdirAll(filepath.Dir(job.dest), 0755); err != nil {
 						return err
 					}
-					return os.WriteFile(job.dest, []byte(page), 0644)
+					return os.WriteFile(job.dest, payload, 0644)
 				}()
 				if err != nil {
 					once.Do(func() { firstErr = err; cancel() })
@@ -219,6 +208,6 @@ func buildWeb(ctx context.Context, root, binary string, workers int) error {
 	if err := os.WriteFile(filepath.Join(root, "website/src/lib/meta.json"), metadata, 0644); err != nil {
 		return err
 	}
-	fmt.Println("Website pages generated.")
+	fmt.Println("Website chapter JSON files generated.")
 	return nil
 }

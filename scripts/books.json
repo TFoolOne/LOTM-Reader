@@ -4,6 +4,7 @@
     "chapters/lotm/nova",
     "chapters/lotm/skynovels",
     "chapters/coi/gapmoe",
+    "chapters/coi/rouss_trad",
     "chapters/coi/skynovels"
   ],
   "epub": [
@@ -11,6 +12,7 @@
     "chapters/lotm/nova",
     "chapters/lotm/skynovels",
     "chapters/coi/gapmoe",
+    "chapters/coi/rouss_trad",
     "chapters/coi/skynovels"
   ]
 }
